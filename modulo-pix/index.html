@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teste - Módulo de Recebimento PIX</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 500px;
+      width: 100%;
+      padding: 40px;
+    }
+
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #666;
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #333;
+      font-weight: 500;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .result {
+      margin-top: 30px;
+      padding: 20px;
+      background: #f5f5f5;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .result.active {
+      display: block;
+    }
+
+    .result h3 {
+      color: #333;
+      margin-bottom: 15px;
+      font-size: 16px;
+    }
+
+    .qr-code {
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .qr-code img {
+      max-width: 100%;
+      border-radius: 6px;
+      border: 2px solid #ddd;
+    }
+
+    .status {
+      padding: 12px;
+      border-radius: 6px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+
+    .status.waiting {
+      background: #fff3cd;
+      color: #856404;
+      border: 1px solid #ffeaa7;
+    }
+
+    .status.paid {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .error {
+      background: #f8d7da;
+      color: #721c24;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 20px;
+      border: 1px solid #f5c6cb;
+    }
+
+    .info {
+      font-size: 12px;
+      color: #666;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .button-group button {
+      flex: 1;
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+    }
+
+    .btn-secondary:hover {
+      background: #5a6268;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💳 PIX - Teste</h1>
+    <p class="subtitle">Módulo de Recebimento PIX</p>
+
+    <div class="form-group">
+      <label for="uuid">UUID da Compra:</label>
+      <input 
+        type="text" 
+        id="uuid" 
+        placeholder="550e8400-e29b-41d4-a716-446655440000"
+        value="test-123"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="valor">Valor (R$):</label>
+      <input 
+        type="number" 
+        id="valor" 
+        placeholder="99.90" 
+        value="49.90"
+        step="0.01"
+        min="0.01"
+      >
+    </div>
+
+    <button onclick="criarCobranca()">Gerar QR Code</button>
+
+    <div id="result" class="result">
+      <h3>📊 Resultado</h3>
+      
+      <div class="qr-code" id="qrContainer"></div>
+      
+      <div id="statusDiv"></div>
+      
+      <div class="info">
+        <strong>UUID:</strong> <span id="resultUuid"></span><br>
+        <strong>Valor:</strong> R$ <span id="resultValor"></span><br>
+        <strong>Status:</strong> <span id="resultStatus"></span><br>
+        <strong>Criado em:</strong> <span id="resultData"></span>
+      </div>
+
+      <div class="button-group">
+        <button class="btn-secondary" onclick="confirmarPagamento()">✅ Confirmar Pagamento (Teste)</button>
+        <button class="btn-secondary" onclick="limpar()">🔄 Nova Cobrança</button>
+      </div>
+    </div>
+
+    <div id="error" class="error" style="display: none;"></div>
+  </div>
+
+  <script src="pix.js"></script>
+  <script>
+    // Configuração do módulo PIX
+    const pix = new ModuloPix({
+      accessToken: 'sk_test_sua_chave_aqui', // Adicione sua chave real
+      userId: 'seu_user_id'
+    });
+
+    let cobrancaAtual = null;
+
+    async function criarCobranca() {
+      const uuid = document.getElementById('uuid').value.trim();
+      const valor = parseFloat(document.getElementById('valor').value);
+      const errorDiv = document.getElementById('error');
+
+      errorDiv.style.display = 'none';
+
+      if (!uuid || !valor) {
+        mostrarErro('Preencha UUID e valor');
+        return;
+      }
+
+      try {
+        const cobranca = await pix.criarCobranca({ uuid, valor });
+        cobrancaAtual = cobranca;
+
+        // Exibe resultado
+        document.getElementById('resultUuid').textContent = uuid;
+        document.getElementById('resultValor').textContent = valor.toFixed(2);
+        document.getElementById('resultStatus').textContent = cobranca.status;
+        document.getElementById('resultData').textContent = new Date(cobranca.created_at).toLocaleString('pt-BR');
+
+        // QR Code
+        if (cobranca.qr_code) {
+          document.getElementById('qrContainer').innerHTML = 
+            `<img src="${cobranca.qr_code}" alt="QR Code PIX">`;
+        } else {
+          document.getElementById('qrContainer').innerHTML = 
+            '<p style="color: #666;">QR Code será exibido aqui (integração com Mercado Pago)</p>';
+        }
+
+        // Status
+        const statusDiv = document.getElementById('statusDiv');
+        statusDiv.innerHTML = `<div class="status waiting">⏳ Aguardando pagamento...</div>`;
+
+        document.getElementById('result').classList.add('active');
+
+      } catch (error) {
+        mostrarErro(error.message);
+      }
+    }
+
+    function confirmarPagamento() {
+      if (!cobrancaAtual) {
+        mostrarErro('Crie uma cobrança primeiro');
+        return;
+      }
+
+      // Simula webhook
+      const webhook = {
+        action: 'payment.updated',
+        status: 'approved',
+        data: {
+          id: cobrancaAtual.payment_id || 123
+        }
+      };
+
+      const resultado = pix.procesarWebhook(webhook);
+
+      if (resultado.success) {
+        cobrancaAtual = pix.obterCobranca(cobrancaAtual.uuid);
+        document.getElementById('resultStatus').textContent = 'paid';
+
+        const statusDiv = document.getElementById('statusDiv');
+        statusDiv.innerHTML = `<div class="status paid">✅ Pagamento confirmado!</div>`;
+      } else {
+        mostrarErro('Erro ao confirmar pagamento');
+      }
+    }
+
+    function mostrarErro(mensagem) {
+      const errorDiv = document.getElementById('error');
+      errorDiv.textContent = '❌ ' + mensagem;
+      errorDiv.style.display = 'block';
+    }
+
+    function limpar() {
+      document.getElementById('uuid').value = 'test-' + Math.random().toString(36).substr(2, 9);
+      document.getElementById('valor').value = '49.90';
+      document.getElementById('result').classList.remove('active');
+      document.getElementById('error').style.display = 'none';
+      cobrancaAtual = null;
+    }
+  </script>
+</body>
+</html>
